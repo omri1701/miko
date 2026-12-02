@@ -83,8 +83,21 @@ test('dispatch writes each message in its own language and never contacts other 
   assert.equal(sent.length, 4, 'only allowed push services with valid keys are contacted');
   assert.deepEqual(sent[0].body, {title: 'Duty tomorrow', body: 'You’re on duty on Thu 3 Dec.', url: '/?tab=schedule&month=2026-12&duty=2026-12-03', tag: 'duty-12', lang: 'en'});
   assert.equal(sent[1].body.lang, 'he'); assert.equal(sent[1].body.title, 'כוננות מחר');
-  assert.deepEqual(sent[0].options, {TTL: 21600, urgency: 'high', topic: 'duty-12'});
+  assert.deepEqual(sent[0].options, {TTL: 21600, urgency: 'high'});
   assert.equal(JSON.parse(payload(message({kind: 'published', params: {month: '2026-12'}}))).title, 'December 2026 is published');
+});
+
+test('sends carry no Topic header (Apple rejects it, #119); the tag stays; TTL and urgency follow the kind', async () => {
+  const sent = [];
+  const send = async (_subscription, _body, options) => { sent.push(options); return {statusCode: 201}; };
+  await dispatch(PUSH_KINDS.map((kind, i) => message({id: String(1000 + i), kind, tag: `duty-${1000 + i}`})), send);
+  assert.equal(sent.length, PUSH_KINDS.length);
+  PUSH_KINDS.forEach((kind, i) => {
+    assert.equal('topic' in sent[i], false, `${kind} has no topic`);
+    const reminder = kind === 'remind_evening' || kind === 'remind_morning' || kind === 'deadline_1';
+    assert.deepEqual(sent[i], reminder ? {TTL: 21600, urgency: 'high'} : {TTL: 86400, urgency: 'normal'}, kind);
+  });
+  assert.equal(JSON.parse(payload(message({id: '1234', tag: 'duty-1234'}))).tag, 'duty-1234');
 });
 
 test('the shared secret is compared exactly', () => {
