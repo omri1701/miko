@@ -13,7 +13,7 @@ export type Outcome = 'sent' | 'gone' | 'retry' | 'rejected' | 'unknown';
 export type DispatchResult = {id: string; outcome: Outcome; status?: number; reason?: string};
 /** web-push's sendNotification shape: resolves with the push service's status, or throws one. */
 export type Send = (subscription: {endpoint: string; keys: {p256dh: string; auth: string}}, payload: string,
-  options: {TTL: number; urgency: 'normal' | 'high'; topic?: string}) => Promise<{statusCode: number}>;
+  options: {TTL: number; urgency: 'normal' | 'high'}) => Promise<{statusCode: number}>;
 
 export const MAX_BODY_BYTES = 200_000, MAX_MESSAGES = 100;
 const URL_PATTERN = /^\/\?[a-z]+=[A-Za-z0-9=&_-]*$/, DAY = /^\d{4}-\d{2}-\d{2}$/, MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -100,7 +100,7 @@ export async function dispatch(messages: DispatchMessage[], send: Send): Promise
       return {id: message.id, outcome: 'rejected'};
     try {
       const response = await send({endpoint: message.endpoint, keys: message.keys}, payload(message),
-        {TTL: reminder(message.kind) ? 6 * 3600 : 24 * 3600, urgency: reminder(message.kind) ? 'high' : 'normal', topic: message.tag.slice(0, 32)});
+        {TTL: reminder(message.kind) ? 6 * 3600 : 24 * 3600, urgency: reminder(message.kind) ? 'high' : 'normal'});
       return {id: message.id, outcome: outcome(response.statusCode), status: response.statusCode};
     } catch (error) {
       const status = typeof (error as {statusCode?: unknown})?.statusCode === 'number' ? (error as {statusCode: number}).statusCode : undefined;
